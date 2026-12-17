@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laboratorium Virtual AR & VR — Istana Kerajaan Amarasi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <!-- Three.js CDN dengan Fallback Otomatis di JavaScript -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #061813;
+      --bg-panel: #0c251e;
+      --bg-card: #12342b;
+      --gold: #d4af37;
+      --gold-light: #f5da7d;
+      --tech-blue: #38bdf8;
+      --tech-blue-dim: rgba(56, 189, 248, 0.14);
+      --white: #f8fafc;
+      --muted: #9fb0ab;
+      --border: rgba(212, 175, 55, 0.28);
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--white);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.09) 0%, transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(212, 175, 55, 0.11) 0%, transparent 46%),
+        repeating-linear-gradient(45deg, rgba(212, 175, 55, 0.03) 0px, rgba(212, 175, 55, 0.03) 2px, transparent 2px, transparent 18px);
+    }
+
+    h1, h2, h3, h4, .brand-font {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    /* TOP HUD & TIMER 5 MENIT */
+    .hud-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(6, 24, 19, 0.93);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.25rem;
+    }
+
+    .hud-top {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .lab-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--gold-light);
+      letter-spacing: 0.03em;
+    }
+
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--tech-blue);
+      box-shadow: 0 0 10px var(--tech-blue);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.5; }
+    }
+
+    .timer-box {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 0.42rem 0.95rem;
+      border-radius: 999px;
+    }
+
+    .timer-clock {
+      font-family: 'Space Grotesk', monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .timer-phase {
+      font-size: 0.8rem;
+      color: var(--tech-blue);
+      font-weight: 600;
+    }
+
+    .progress-track {
+      max-width: 1240px;
+      margin: 0.55rem auto 0;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--tech-blue), var(--gold));
+      transition: width 0.5s linear;
+    }
+
+    /* NAVIGATION PILLS */
+    .nav-bar {
+      max-width: 1240px;
+      margin: 0.75rem auto 0;
+      display: flex;
+      gap: 0.45rem;
+      overflow-x: auto;
+      padding-bottom: 0.25rem;
+    }
+
+    .nav-btn {
+      background: var(--bg-panel);
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.25s ease;
+    }
+
+    .nav-btn:hover {
+      border-color: var(--gold);
+      color: var(--white);
+    }
+
+    .nav-btn.active {
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(56, 189, 248, 0.18));
+      border-color: var(--gold);
+      color: var(--gold-light);
+    }
+
+    /* MAIN CONTAINER */
+    .container {
+      max-width: 1240px;
+      margin: 1.5rem auto 3rem;
+      padding: 0 1.25rem;
+    }
+
+    .section-view {
+      display: none;
+      animation: fadeSlide 0.38s ease forwards;
+    }
+
+    .section-view.active {
+      display: block;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* CARDS & TYPOGRAPHY */
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      margin-bottom: 1.25rem;
+    }
+
+    .card-sub {
+      background: var(--bg-card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 1.15rem;
+    }
+
+    .tag-pill {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.24rem 0.65rem;
+      border-radius: 6px;
+      background: var(--tech-blue-dim);
+      color: var(--tech-blue);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      margin-bottom: 0.55rem;
+    }
+
+    .tag-sim {
+      background: rgba(212, 175, 55, 0.16);
+      color: var(--gold-light);
+      border-color: rgba(212, 175, 55, 0.45);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 1rem;
+    }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.7rem 1.3rem;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold), #b88c1e);
+      color: #061510;
+      box-shadow: 0 6px 20px rgba(212, 175, 55, 0.28);
+    }
+
+    .btn-gold:hover {
+      background: linear-gradient(135deg, var(--gold-light), var(--gold));
+    }
+
+    .btn-blue {
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--tech-blue);
+      border: 1px solid var(--tech-blue);
+    }
+
+    .btn-blue:hover {
+      background: rgba(56, 189, 248, 0.3);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--white);
+      border: 1px solid var(--border);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--gold);
+      color: var(--gold-light);
+    }
+
+    /* HERO / LANDING */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 1.75rem;
+      align-items: center;
+    }
+
+    @media (max-width: 860px) {
+      .hero-grid { grid-template-columns: 1fr; }
+    }
+
+    .hero-title {
+      font-size: clamp(1.6rem, 3vw, 2.35rem);
+      line-height: 1.2;
+      color: var(--white);
+      margin-bottom: 0.75rem;
+    }
+
+    .hero-title span {
+      color: var(--gold);
+    }
+
+    .palace-art-box {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--gold);
+      background: #081e18;
+      padding: 0.75rem;
+    }
+
+    /* AR SMARTPHONE FRAME */
+    .phone-mockup {
+      max-width: 370px;
+      margin: 0 auto;
+      border: 10px solid #1e293b;
+      border-radius: 32px;
+      background: #061410;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.6);
+      position: relative;
+    }
+
+    .phone-notch {
+      width: 116px;
+      height: 18px;
+      background: #1e293b;
+      margin: 0 auto;
+      border-bottom-left-radius: 12px;
+      border-bottom-right-radius: 12px;
+    }
+
+    .phone-screen {
+      position: relative;
+      height: 350px;
+      background: radial-gradient(circle at center, #11382d 0%, #061410 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .ar-reticle {
+      position: absolute;
+      inset: 20px;
+      border: 2px dashed rgba(56, 189, 248, 0.55);
+      border-radius: 14px;
+      pointer-events: none;
+    }
+
+    .hotspot-btn {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--gold);
+      color: #061510;
+      font-weight: 800;
+      border: 2px solid var(--white);
+      cursor: pointer;
+      box-shadow: 0 0 14px var(--gold);
+      animation: pulse 2s infinite;
+      z-index: 10;
+    }
+
+    /* VR VIEWPORT */
+    .vr-viewport {
+      position: relative;
+      height: 340px;
+      border-radius: 14px;
+      border: 2px solid var(--tech-blue);
+      overflow: hidden;
+      background: linear-gradient(180deg, #0b2938 0%, #0d2b22 58%, #1c3a24 100%);
+    }
+
+    .vr-pano-strip {
+      width: 400%;
+      height: 100%;
+      display: flex;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .vr-pane {
+      width: 25%;
+      height: 100%;
+      padding: 1.4rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      border-right: 1px dashed rgba(255, 255, 255, 0.12);
+    }
+
+    .vr-goggle-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 55px rgba(0, 0, 0, 0.85);
+      border-radius: 12px;
+    }
+
+    /* 3D LAB CANVAS */
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      height: 375px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--gold);
+      background: #061712;
+    }
+
+    #three-container, #fallback-2d-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .lab-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.85rem;
+    }
+
+    /* COMPARISON TABLE */
+    .comp-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.75rem;
+    }
+
+    .comp-table th, .comp-table td {
+      padding: 0.8rem 0.95rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.89rem;
+    }
+
+    .comp-table th {
+      background: rgba(212, 175, 55, 0.14);
+      color: var(--gold-light);
+    }
+
+    /* QUIZ STYLES */
+    .quiz-option {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 0.8rem 1rem;
+      margin-top: 0.5rem;
+      background: var(--bg-panel);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      color: var(--white);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .quiz-option:hover {
+      border-color: var(--tech-blue);
+    }
+
+    .quiz-option.selected {
+      border-color: var(--gold);
+      background: rgba(212, 175, 55, 0.18);
+    }
+
+    .quiz-option.correct {
+      border-color: var(--success);
+      background: rgba(34, 197, 94, 0.2);
+    }
+
+    .quiz-option.wrong {
+      border-color: var(--danger);
+      background: rgba(239, 68, 68, 0.2);
+    }
+
+    .section-footer-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    ul.clean-list {
+      padding-left: 1.2rem;
+      margin-top: 0.45rem;
+    }
+
+    ul.clean-list li {
+      margin-bottom: 0.35rem;
+      color: #e2e8f0;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- H. HEADER & TIMER PEMBELAJARAN 5 MENIT -->
+  <header class="hud-header">
+    <div class="hud-top">
+      <div class="lab-badge">
+        <span class="pulse-dot"></span>
+        <span>LAB VIRTUAL AR &amp; VR • ISTANA KERAJAAN AMARASI</span>
+      </div>
+      <div class="timer-box">
+        <div>
+          <div style="font-size:0.7rem; color:var(--muted);">SISA WAKTU (5 MENIT)</div>
+          <div class="timer-clock" id="timer-display">05:00</div>
+        </div>
+        <div style="border-left:1px solid rgba(255,255,255,0.15); padding-left:0.75rem;">
+          <div style="font-size:0.7rem; color:var(--muted);">FASE SAAT INI</div>
+          <div class="timer-phase" id="phase-display">Menunggu Mulai</div>
+        </div>
+      </div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="timer-progress"></div>
+    </div>
+    <nav class="nav-bar" aria-label="Navigasi Modul">
+      <button class="nav-btn active" data-target="sec-intro">0. Pembuka</button>
+      <button class="nav-btn" data-target="sec-ar">1. Pengenalan AR</button>
+      <button class="nav-btn" data-target="sec-vr">2. Pengenalan VR</button>
+      <button class="nav-btn" data-target="sec-compare">3. Perbandingan AR &amp; VR</button>
+      <button class="nav-btn" data-target="sec-lab">4. Lab Simulasi Istana</button>
+      <button class="nav-btn" data-target="sec-potential">5. Potensi Penerapan</button>
+      <button class="nav-btn" data-target="sec-quiz">6. Evaluasi</button>
+      <button class="nav-btn" data-target="sec-conclusion">7. Kesimpulan</button>
+    </nav>
+  </header>
+
+  <main class="container">
+
+    <!-- B. HALAMAN PEMBUKA -->
+    <section id="sec-intro" class="section-view active">
+      <div class="card">
+        <div class="hero-grid">
+          <div>
+            <span class="tag-pill">Laboratorium Pembelajaran Digital Interaktif</span>
+            <h1 class="hero-title">
+              PENGANTAR <span>AUGMENTED REALITY (AR)</span> DAN <span>VIRTUAL REALITY (VR)</span> BESERTA POTENSI PENERAPANNYA PADA ISTANA KERAJAAN AMARASI
+            </h1>
+            <p style="color:var(--muted); margin-bottom:1.15rem;">
+              Pengantar teknologi imersif AR dan VR serta eksplorasi simulasi konseptual berbasis sejarah dan warisan budaya Kerajaan Amarasi di Kabupaten Kupang, Nusa Tenggara Timur.
+            </p>
+
+            <div class="grid-2" style="margin-bottom:1.25rem;">
+              <div class="card-sub">
+                <strong style="color:var(--gold-light); font-size:0.88rem;">⏱️ Durasi Pertemuan: Tepat 5 Menit</strong>
+                <ul class="clean-list" style="font-size:0.82rem;">
+                  <li>Menit 0–1: Pengenalan AR dan VR</li>
+                  <li>Menit 1–2: Perbandingan AR dan VR</li>
+                  <li>Menit 2–3: Eksplorasi Simulasi Istana</li>
+                  <li>Menit 3–4: Potensi Penerapan</li>
+                  <li>Menit 4–5: Evaluasi</li>
+                </ul>
+              </div>
+              <div class="card-sub">
+                <strong style="color:var(--tech-blue); font-size:0.88rem;">🎯 Tujuan Pembelajaran</strong>
+                <ul class="clean-list" style="font-size:0.82rem;">
+                  <li>Memahami pengertian, prinsip kerja, karakteristik, dan perangkat AR &amp; VR.</li>
+                  <li>Membedakan AR dan VR secara konseptual maupun teknis.</li>
+                  <li>Mengeksplorasi simulasi digital kawasan Istana Kerajaan Amarasi.</li>
+                  <li>Mengidentifikasi potensi penerapan AR &amp; VR untuk edukasi dan budaya.</li>
+                </ul>
+              </div>
+            </div>
+
+            <button class="btn btn-gold" id="btn-start-lab" style="font-size:1rem; padding:0.9rem 1.75rem;">
+              🚀 MULAI PEMBELAJARAN
+            </button>
+          </div>
+
+          <div class="palace-art-box">
+            <span class="tag-pill tag-sim" style="margin-bottom:0.4rem;">Simulasi &amp; Ilustrasi Konseptual</span>
+            <svg viewBox="0 0 420 270" width="100%" height="auto" style="border-radius:10px; background:linear-gradient(180deg,#0c2e26 0%,#154739 65%,#0a1f18 100%);">
+              <circle cx="330" cy="62" r="28" fill="rgba(212,175,55,0.28)" />
+              <circle cx="330" cy="62" r="16" fill="#d4af37" />
+              <path d="M0 190 Q110 130 220 175 T420 165 L420 270 L0 270 Z" fill="#0d3126" />
+              <rect x="95" y="195" width="230" height="14" rx="3" fill="#8c6d23" />
+              <rect x="115" y="140" width="190" height="55" fill="#1e3f35" stroke="#d4af37" stroke-width="2" />
+              <rect x="130" y="140" width="10" height="55" fill="#d4af37" />
+              <rect x="175" y="140" width="10" height="55" fill="#d4af37" />
+              <rect x="235" y="140" width="10" height="55" fill="#d4af37" />
+              <rect x="280" y="140" width="10" height="55" fill="#d4af37" />
+              <rect x="195" y="155" width="30" height="40" fill="#091c16" stroke="#f3d778" stroke-width="1.5" />
+              <polygon points="85,142 210,58 335,142" fill="#2b2113" stroke="#d4af37" stroke-width="2.5" />
+              <line x1="210" y1="58" x2="210" y2="38" stroke="#f3d778" stroke-width="3" />
+              <circle cx="210" cy="35" r="5" fill="#38bdf8" />
+              <rect x="0" y="225" width="420" height="45" fill="#071914" />
+              <path d="M20 247 L40 235 L60 247 L40 259 Z M100 247 L120 235 L140 247 L120 259 Z M180 247 L200 235 L220 247 L200 259 Z M260 247 L280 235 L300 247 L280 259 Z M340 247 L360 235 L380 247 L360 259 Z" fill="none" stroke="#d4af37" stroke-width="2" />
+              <text x="210" y="218" text-anchor="middle" fill="#f3d778" font-size="11" font-family="Inter, sans-serif">
+                Ilustrasi Konseptual Istana Kerajaan Amarasi (Kab. Kupang, NTT)
+              </text>
+            </svg>
+            <p style="font-size:0.78rem; color:var(--muted); margin-top:0.5rem;">
+              *Visual merupakan ilustrasi konseptual untuk keperluan simulasi pembelajaran.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- C. MODUL 1: PENGENALAN AUGMENTED REALITY -->
+    <section id="sec-ar" class="section-view">
+      <div class="card">
+        <span class="tag-pill">Modul 1 • Menit 0–1</span>
+        <h2>Pengenalan Augmented Reality (AR)</h2>
+        <p style="color:var(--muted); margin-bottom:1.25rem;">
+          Menggabungkan informasi atau objek virtual secara waktu nyata (<em>real-time</em>) dengan lingkungan dunia nyata.
+        </p>
+
+        <div class="grid-2">
+          <div style="display:flex; flex-direction:column; gap:0.85rem;">
+            <div class="card-sub">
+              <h4 style="color:var(--gold-light);">1. Pengertian &amp; Prinsip Kerja</h4>
+              <p style="font-size:0.9rem; margin-top:0.35rem;">
+                <strong>Augmented Reality (AR)</strong> menambahkan elemen digital (teks, grafis 2D, atau model 3D) ke atas pandangan dunia nyata. Kamera dan sensor membaca lingkungan atau penanda (<em>marker</em> / <em>SLAM</em>), menghitung orientasi ruang, lalu menampilkan objek virtual secara selaras di layar.
+              </p>
+            </div>
+            <div class="card-sub">
+              <h4 style="color:var(--tech-blue);">2. Karakteristik AR</h4>
+              <ul class="clean-list">
+                <li>Menggabungkan dunia nyata dan konten virtual.</li>
+                <li>Interaktif dan berjalan secara <em>real-time</em>.</li>
+                <li>Terdaftar secara spasial dalam 3 dimensi (3D).</li>
+              </ul>
+            </div>
+            <div class="card-sub">
+              <h4 style="color:var(--gold-light);">3. Perangkat &amp; Contoh Penerapan</h4>
+              <ul class="clean-list">
+                <li><strong>Perangkat:</strong> Smartphone, tablet, dan kacamata AR (<em>AR glasses</em>).</li>
+                <li><strong>Penerapan:</strong> Kartu edukasi interaktif, panduan wisata berbasis lokasi, dan visualisasi miniatur bangunan bersejarah.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Simulasi Smartphone AR -->
+          <div class="card-sub" style="text-align:center;">
+            <span class="tag-pill tag-sim">Visual Simulasi AR (Ilustrasi Konseptual)</span>
+            <div class="phone-mockup">
+              <div class="phone-notch"></div>
+              <div class="phone-screen" id="ar-screen">
+                <div class="ar-reticle"></div>
+
+                <div id="ar-standby" style="padding:1.2rem; z-index:2;">
+                  <div style="font-size:2.2rem; margin-bottom:0.45rem;">📱📷</div>
+                  <p style="font-size:0.88rem; color:var(--muted);">
+                    Representasi Istana Kerajaan Amarasi siap diproyeksikan. Tekan <strong>AKTIFKAN AR</strong>.
+                  </p>
+                </div>
+
+                <div id="ar-active-view" style="display:none; width:100%; height:100%; position:relative;">
+                  <div style="position:absolute; top:10px; left:14px; font-size:0.7rem; color:var(--tech-blue); background:rgba(0,0,0,0.65); padding:2px 8px; border-radius:4px;">
+                    ● SIMULASI AR AKTIF (Ilustrasi Konseptual)
+                  </div>
+
+                  <svg viewBox="0 0 320 260" width="100%" height="100%">
+                    <ellipse cx="160" cy="215" rx="125" ry="26" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" stroke-dasharray="4 4" />
+                    <rect x="85" y="140" width="150" height="58" fill="#174236" stroke="#d4af37" stroke-width="2" />
+                    <polygon points="65,140 160,65 255,140" fill="#2d2212" stroke="#f3d778" stroke-width="2" />
+                    <rect x="145" y="158" width="30" height="40" fill="#081a14" stroke="#d4af37" />
+                    <text x="160" y="242" text-anchor="middle" fill="#94a3b8" font-size="10">
+                      Visual Simulasi Objek Istana (Konseptual)
+                    </text>
+                  </svg>
+
+                  <button class="hotspot-btn" style="top:86px; left:145px;" data-ar-info="atap" title="Titik 1">1</button>
+                  <button class="hotspot-btn" style="top:152px; left:96px;" data-ar-info="struktur" title="Titik 2">2</button>
+                  <button class="hotspot-btn" style="top:162px; left:196px;" data-ar-info="halaman" title="Titik 3">3</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:0.9rem;">
+              <button class="btn btn-gold" id="btn-toggle-ar">✨ AKTIFKAN AR</button>
+            </div>
+
+            <div id="ar-info-panel" class="card" style="margin-top:0.85rem; padding:0.9rem; text-align:left; font-size:0.86rem; display:none;">
+              <strong id="ar-info-title" style="color:var(--gold-light);"></strong>
+              <p id="ar-info-desc" style="margin-top:0.3rem; color:#e2e8f0;"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-footer-nav">
+          <button class="btn btn-outline" data-goto="sec-intro">← Kembali</button>
+          <button class="btn btn-blue" data-goto="sec-vr">Lanjut ke Modul 2: VR →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- D. MODUL 2: PENGENALAN VIRTUAL REALITY -->
+    <section id="sec-vr" class="section-view">
+      <div class="card">
+        <span class="tag-pill">Modul 2 • Menit 0–1</span>
+        <h2>Pengenalan Virtual Reality (VR)</h2>
+        <p style="color:var(--muted); margin-bottom:1.25rem;">
+          Menciptakan lingkungan simulasi digital yang menyeluruh sehingga pengguna merasa berada di dalam dunia virtual.
+        </p>
+
+        <div class="grid-2">
+          <div style="display:flex; flex-direction:column; gap:0.85rem;">
+            <div class="card-sub">
+              <h4 style="color:var(--gold-light);">1. Pengertian &amp; Prinsip Kerja</h4>
+              <p style="font-size:0.9rem; margin-top:0.35rem;">
+                <strong>Virtual Reality (VR)</strong> membangun lingkungan komputer tiga dimensi yang menggantikan pandangan dunia nyata. Sensor pelacak gerakan kepala (<em>head-tracking</em>) menyesuaikan sudut pandang layar stereoskopis secara responsif saat pengguna menoleh.
+              </p>
+            </div>
+            <div class="card-sub">
+              <h4 style="color:var(--tech-blue);">2. Karakteristik VR</h4>
+              <ul class="clean-list">
+                <li><strong>Imersi:</strong> Pengalaman berada di dalam lingkungan simulasi.</li>
+                <li><strong>Interaktivitas:</strong> Kemampuan mengarahkan pandangan atau berinteraksi dengan objek.</li>
+                <li><strong>Simulasi Lingkungan:</strong> Memvisualisasikan ruang atau konteks sejarah secara terarah.</li>
+              </ul>
+            </div>
+            <div class="card-sub">
+              <h4 style="color:var(--gold-light);">3. Perangkat yang Digunakan</h4>
+              <ul class="clean-list">
+                <li><strong>Headset VR (HMD):</strong> Perangkat kepala dengan layar ganda/stereoskopis dan sensor orientasi.</li>
+                <li><strong>Kontroler / Input:</strong> Tombol atau kontroler genggam untuk navigasi dan interaksi.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Simulasi Headset & Lingkungan Virtual VR -->
+          <div class="card-sub">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
+              <span class="tag-pill tag-sim" style="margin:0;">Ilustrasi Lingkungan Virtual Konseptual (Bukan Rekaman Autentik)</span>
+              <span style="font-size:0.82rem; color:var(--tech-blue);">🥽 Arah Pandang: <strong id="vr-angle-label">Belum Masuk</strong></span>
+            </div>
+
+            <div class="vr-viewport">
+              <div id="vr-lobby" style="height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:1.5rem; z-index:5; position:relative;">
+                <div style="font-size:2.7rem; margin-bottom:0.45rem;">🥽🌐</div>
+                <h4 style="color:var(--gold-light);">Simulasi Headset VR — Istana Kerajaan Amarasi</h4>
+                <p style="font-size:0.86rem; color:var(--muted); max-width:340px; margin:0.4rem 0 1rem;">
+                  Visual berupa ilustrasi lingkungan virtual konseptual (bukan rekaman autentik). Klik tombol untuk memulai eksplorasi arah.
+                </p>
+                <button class="btn btn-gold" id="btn-enter-vr">🥽 MASUK KE DUNIA VIRTUAL</button>
+              </div>
+
+              <div class="vr-pano-strip" id="vr-pano-strip" style="display:none;">
+                <div class="vr-pane" style="background:linear-gradient(180deg,#0c3547 0%,#123c2f 65%,#0a2119 100%);">
+                  <div>
+                    <span class="tag-pill">Arah: DEPAN</span>
+                    <h4 style="color:var(--gold-light); margin-top:0.3rem;">Kawasan Depan Istana (Ilustrasi Konseptual)</h4>
+                  </div>
+                  <p style="font-size:0.85rem; background:rgba(7,25,20,0.85); padding:0.75rem; border-radius:8px; border-left:3px solid var(--gold);">
+                    <strong>Info Sejarah:</strong> Kerajaan Amarasi berada di wilayah Timor bagian barat (kini Kabupaten Kupang, NTT) dan memiliki sejarah panjang dalam dinamika pemerintahan adat serta hubungan dagang/diplomatik sejak abad ke-17.
+                  </p>
+                </div>
+
+                <div class="vr-pane" style="background:linear-gradient(180deg,#103842 0%,#184231 65%,#0c241b 100%);">
+                  <div>
+                    <span class="tag-pill">Arah: KANAN</span>
+                    <h4 style="color:var(--gold-light); margin-top:0.3rem;">Sisi Kanan — Ruang Musyawarah Adat (Konseptual)</h4>
+                  </div>
+                  <p style="font-size:0.85rem; background:rgba(7,25,20,0.85); padding:0.75rem; border-radius:8px; border-left:3px solid var(--tech-blue);">
+                    <strong>Info Sejarah &amp; Adat:</strong> Tatanan masyarakat Atoni Pah Meto (Dawan) di Amarasi menempatkan musyawarah tokoh adat sebagai mekanisme penting dalam menjaga harmoni sosial.
+                  </p>
+                </div>
+
+                <div class="vr-pane" style="background:linear-gradient(180deg,#092b38 0%,#12362a 65%,#081c15 100%);">
+                  <div>
+                    <span class="tag-pill">Arah: BELAKANG</span>
+                    <h4 style="color:var(--gold-light); margin-top:0.3rem;">Sisi Belakang — Bentang Alam Amarasi (Konseptual)</h4>
+                  </div>
+                  <p style="font-size:0.85rem; background:rgba(7,25,20,0.85); padding:0.75rem; border-radius:8px; border-left:3px solid var(--gold);">
+                    <strong>Info Geografis:</strong> Lanskap perbukitan dan wilayah pesisir selatan Timor Barat membentuk karakter ekologi serta jalur konektivitas sejarah Amarasi.
+                  </p>
+                </div>
+
+                <div class="vr-pane" style="background:linear-gradient(180deg,#0e3340 0%,#153e2e 65%,#0a2118 100%);">
+                  <div>
+                    <span class="tag-pill">Arah: KIRI</span>
+                    <h4 style="color:var(--gold-light); margin-top:0.3rem;">Sisi Kiri — Warisan Tenun &amp; Budaya (Konseptual)</h4>
+                  </div>
+                  <p style="font-size:0.85rem; background:rgba(7,25,20,0.85); padding:0.75rem; border-radius:8px; border-left:3px solid var(--tech-blue);">
+                    <strong>Info Budaya:</strong> Tenun ikat tradisional Amarasi merupakan salah satu ekspresi seni kriya dan identitas budaya yang terus dilestarikan di Kabupaten Kupang.
+                  </p>
+                </div>
+              </div>
+              <div class="vr-goggle-overlay"></div>
+            </div>
+
+            <div id="vr-controls" style="display:none; margin-top:0.85rem; justify-content:center; gap:0.5rem; flex-wrap:wrap;">
+              <button class="btn btn-outline" data-vr-dir="3">⬅️ Kiri</button>
+              <button class="btn btn-blue" data-vr-dir="0">⬆️ Depan</button>
+              <button class="btn btn-outline" data-vr-dir="1">➡️ Kanan</button>
+              <button class="btn btn-outline" data-vr-dir="2">⬇️ Belakang</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-footer-nav">
+          <button class="btn btn-outline" data-goto="sec-ar">← Modul 1: AR</button>
+          <button class="btn btn-blue" data-goto="sec-compare">Lanjut ke Modul 3: Perbandingan →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- E. MODUL 3: PERBANDINGAN AR DAN VR -->
+    <section id="sec-compare" class="section-view">
+      <div class="card">
+        <span class="tag-pill">Modul 3 • Menit 1–2</span>
+        <h2>Perbandingan Interaktif AR dan VR</h2>
+        <p style="color:var(--muted); margin-bottom:1rem;">
+          Geser pengatur di bawah ini untuk melihat perubahan ilustrasi antara mode Augmented Reality dan Virtual Reality.
+        </p>
+
+        <div class="card-sub" style="margin-bottom:1.25rem;">
+          <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:700; margin-bottom:0.45rem;">
+            <span style="color:var(--gold-light);">📱 Augmented Reality (AR)</span>
+            <span id="spectrum-status" style="color:var(--tech-blue);">Mode Aktif: Augmented Reality</span>
+            <span style="color:var(--tech-blue);">🥽 Virtual Reality (VR)</span>
+          </div>
+          <input type="range" id="reality-slider" min="0" max="100" value="20" style="width:100%; accent-color:#d4af37; cursor:pointer;" />
+          <div id="spectrum-visual" style="margin-top:0.85rem; padding:1rem; border-radius:10px; background:rgba(7,25,20,0.85); border:1px solid var(--border); transition:all 0.3s ease;">
+            <strong id="spectrum-title" style="color:var(--gold-light);">Ilustrasi AR: Dunia Nyata + Objek Virtual Istana</strong>
+            <p id="spectrum-desc" style="font-size:0.88rem; color:#e2e8f0; margin-top:0.3rem;">
+              Pengguna tetap melihat lingkungan fisik di sekitarnya, sementara objek 3D simulasi Istana Amarasi muncul sebagai lapisan tambahan.
+            </p>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="comp-table">
+            <thead>
+              <tr>
+                <th>Aspek</th>
+                <th>Augmented Reality (AR)</th>
+                <th>Virtual Reality (VR)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Pengertian</strong></td>
+                <td>Menambahkan elemen digital ke dunia nyata secara <em>real-time</em>.</td>
+                <td>Menggantikan dunia nyata dengan lingkungan simulasi digital.</td>
+              </tr>
+              <tr>
+                <td><strong>Cara Kerja</strong></td>
+                <td>Kamera &amp; sensor melacak lingkungan fisik lalu menampilkan objek virtual di atasnya.</td>
+                <td>Headset melacak gerakan kepala dan menampilkan visual simulasi tertutup.</td>
+              </tr>
+              <tr>
+                <td><strong>Perangkat</strong></td>
+                <td>Smartphone, tablet, atau kacamata AR.</td>
+                <td>Headset VR (HMD) dan kontroler/sensor gerak.</td>
+              </tr>
+              <tr>
+                <td><strong>Lingkungan</strong></td>
+                <td>Gabungan dunia nyata dan elemen virtual.</td>
+                <td>Lingkungan virtual sepenuhnya.</td>
+              </tr>
+              <tr>
+                <td><strong>Pengalaman Pengguna</strong></td>
+                <td>Terhubung dengan ruang sekitar sambil melihat informasi/objek digital.</td>
+                <td>Imersif di dalam ruang simulasi yang terpisah dari ruang fisik.</td>
+              </tr>
+              <tr>
+                <td><strong>Contoh pada Istana Amarasi</strong></td>
+                <td>Memindai materi/peta pembelajaran untuk memunculkan simulasi model bangunan dan titik info.</td>
+                <td>Menjelajahi simulasi lingkungan virtual kawasan Amarasi dari berbagai arah.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="section-footer-nav">
+          <button class="btn btn-outline" data-goto="sec-vr">← Modul 2: VR</button>
+          <button class="btn btn-blue" data-goto="sec-lab">Lanjut ke Modul 4: Lab Simulasi →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- F. MODUL 4: LABORATORIUM SIMULASI ISTANA AMARASI -->
+    <section id="sec-lab" class="section-view">
+      <div class="card">
+        <span class="tag-pill">Modul 4 • Menit 2–3</span>
+        <h2>Laboratorium Simulasi Istana Kerajaan Amarasi</h2>
+        <p style="color:var(--muted); margin-bottom:1rem;">
+          Eksplorasi ruang simulasi digital dengan fitur zoom, rotasi, dan tombol informasi berbasis sumber sejarah terverifikasi.
+        </p>
+
+        <div class="grid-2">
+          <div>
+            <div class="canvas-wrapper">
+              <div id="three-container"></div>
+              <canvas id="fallback-2d-canvas" style="display:none;"></canvas>
+              <div style="position:absolute; top:10px; left:10px; background:rgba(7,25,20,0.86); padding:4px 10px; border-radius:6px; font-size:0.74rem; color:var(--gold-light); border:1px solid var(--border);">
+                ⚠️ Simulasi / Ilustrasi Konseptual (Bukan Detail Arsitektur Autentik)
+              </div>
+            </div>
+
+            <div class="lab-controls">
+              <button class="btn btn-outline" id="btn-rot-left">↺ Putar Kiri</button>
+              <button class="btn btn-outline" id="btn-rot-right">↻ Putar Kanan</button>
+              <button class="btn btn-outline" id="btn-zoom-in">➕ Zoom In</button>
+              <button class="btn btn-outline" id="btn-zoom-out">➖ Zoom Out</button>
+              <button class="btn btn-blue" id="btn-auto-spin">🔄 Auto-Rotasi: ON</button>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:0.75rem;">
+            <div style="display:flex; flex-wrap:wrap; gap:0.45rem;">
+              <button class="btn btn-gold lab-topic-btn" data-topic="sejarah">📜 Sejarah Amarasi</button>
+              <button class="btn btn-outline lab-topic-btn" data-topic="tokoh">👑 Kerajaan &amp; Tokoh</button>
+              <button class="btn btn-outline lab-topic-btn" data-topic="budaya">🧵 Adat &amp; Budaya</button>
+              <button class="btn btn-outline lab-topic-btn" data-topic="konsep">🏛️ Batas Konsep Visual</button>
+            </div>
+
+            <div class="card-sub" id="lab-detail-box" style="min-height:275px;">
+              <span class="tag-pill" id="lab-topic-badge">Sumber Terverifikasi</span>
+              <h3 id="lab-topic-title" style="color:var(--gold-light); margin-bottom:0.5rem;">Sejarah Kerajaan Amarasi</h3>
+              <div id="lab-topic-content" style="font-size:0.9rem; color:#e2e8f0;">
+                <p style="margin-bottom:0.6rem;">
+                  <strong>Kerajaan Amarasi</strong> adalah salah satu kerajaan tradisional di wilayah Timor bagian barat (kini bagian dari Kabupaten Kupang, Nusa Tenggara Timur).
+                </p>
+                <p style="margin-bottom:0.6rem;">
+                  Dalam catatan sejarah Timor, Amarasi dikenal sejak abad ke-17 terkait dinamika hubungan dagang kayu cendana serta perjanjian dan kontak diplomatik dengan pihak Portugis maupun VOC/Belanda.
+                </p>
+                <p style="font-size:0.82rem; color:var(--muted);">
+                  <em>Keterangan: Detail bagian interior atau bentuk spesifik bangunan lama yang belum memiliki bukti arkeologis terbuka tidak dikarang dalam aplikasi ini.</em>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-footer-nav">
+          <button class="btn btn-outline" data-goto="sec-compare">← Modul 3: Perbandingan</button>
+          <button class="btn btn-blue" data-goto="sec-potential">Lanjut ke Modul 5: Potensi →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- G. MODUL 5: POTENSI PENERAPAN -->
+    <section id="sec-potential" class="section-view">
+      <div class="card">
+        <span class="tag-pill">Modul 5 • Menit 3–4</span>
+        <h2>Potensi Penerapan AR &amp; VR pada Istana Kerajaan Amarasi</h2>
+        <p style="color:var(--muted); margin-bottom:1.25rem;">
+          Empat bidang utama pemanfaatan teknologi AR dan VR untuk mendukung pembelajaran dan warisan budaya Amarasi.
+        </p>
+
+        <div class="grid-4">
+          <div class="card-sub">
+            <svg viewBox="0 0 120 70" width="100%" height="70" style="background:#081c16; border-radius:8px; margin-bottom:0.65rem;">
+              <rect x="35" y="12" width="50" height="46" rx="6" fill="none" stroke="#38bdf8" stroke-width="2" />
+              <polygon points="45,42 60,25 75,42" fill="#d4af37" />
+            </svg>
+            <h4 style="color:var(--gold-light); font-size:0.98rem;">1. Pendidikan Sejarah Berbasis AR</h4>
+            <p style="font-size:0.85rem; color:#e2e8f0; margin-top:0.35rem;">
+              Membantu peserta didik memahami sejarah dan konteks budaya Amarasi melalui visualisasi 3D interaktif yang mudah diakses di kelas maupun secara mandiri.
+            </p>
+          </div>
+
+          <div class="card-sub">
+            <svg viewBox="0 0 120 70" width="100%" height="70" style="background:#081c16; border-radius:8px; margin-bottom:0.65rem;">
+              <rect x="28" y="20" width="64" height="30" rx="8" fill="#12332a" stroke="#d4af37" stroke-width="2" />
+              <circle cx="46" cy="35" r="7" fill="#38bdf8" />
+              <circle cx="74" cy="35" r="7" fill="#38bdf8" />
+            </svg>
+            <h4 style="color:var(--tech-blue); font-size:0.98rem;">2. Wisata Virtual Berbasis VR</h4>
+            <p style="font-size:0.85rem; color:#e2e8f0; margin-top:0.35rem;">
+              Mendukung pengenalan kawasan dan promosi wisata budaya Amarasi secara imersif bagi masyarakat luas dan calon wisatawan.
+            </p>
+          </div>
+
+          <div class="card-sub">
+            <svg viewBox="0 0 120 70" width="100%" height="70" style="background:#081c16; border-radius:8px; margin-bottom:0.65rem;">
+              <rect x="30" y="15" width="60" height="40" fill="none" stroke="#d4af37" stroke-dasharray="4 3" stroke-width="2" />
+              <line x1="30" y1="35" x2="90" y2="35" stroke="#38bdf8" stroke-width="1.5" />
+              <line x1="60" y1="15" x2="60" y2="55" stroke="#38bdf8" stroke-width="1.5" />
+            </svg>
+            <h4 style="color:var(--gold-light); font-size:0.98rem;">3. Rekonstruksi &amp; Dokumentasi Digital</h4>
+            <p style="font-size:0.85rem; color:#e2e8f0; margin-top:0.35rem;">
+              Menyimpan arsip visual 3D dan catatan budaya secara terstruktur sebagai dokumentasi digital untuk riset dan pembelajaran berkelanjutan.
+            </p>
+          </div>
+
+          <div class="card-sub">
+            <svg viewBox="0 0 120 70" width="100%" height="70" style="background:#081c16; border-radius:8px; margin-bottom:0.65rem;">
+              <polygon points="60,12 85,35 60,58 35,35" fill="none" stroke="#f3d778" stroke-width="2" />
+              <circle cx="60" cy="35" r="8" fill="#22c55e" />
+            </svg>
+            <h4 style="color:var(--tech-blue); font-size:0.98rem;">4. Pelestarian Warisan Budaya Amarasi</h4>
+            <p style="font-size:0.85rem; color:#e2e8f0; margin-top:0.35rem;">
+              Menghadirkan nilai adat, tutur budaya, dan tenun ikat Amarasi dalam format modern yang menarik bagi generasi muda.
+            </p>
+          </div>
+        </div>
+
+        <div class="section-footer-nav">
+          <button class="btn btn-outline" data-goto="sec-lab">← Modul 4: Lab Simulasi</button>
+          <button class="btn btn-gold" data-goto="sec-quiz">Lanjut ke Evaluasi →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- I. EVALUASI INTERAKTIF -->
+    <section id="sec-quiz" class="section-view">
+      <div class="card">
+        <span class="tag-pill">Evaluasi Interaktif • Menit 4–5</span>
+        <h2>Evaluasi Pemahaman (5 Soal Pilihan Ganda)</h2>
+        <p style="color:var(--muted); margin-bottom:1.25rem;">
+          Jawab kelima pertanyaan berikut, lalu klik <strong>Periksa Jawaban &amp; Lihat Skor</strong> untuk melihat hasil dan pembahasan.
+        </p>
+
+        <div id="quiz-container" style="display:flex; flex-direction:column; gap:1rem;"></div>
+
+        <div style="margin-top:1.25rem; display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+          <button class="btn btn-gold" id="btn-submit-quiz">✅ Periksa Jawaban &amp; Lihat Skor</button>
+          <div id="quiz-score-banner" style="display:none; padding:0.65rem 1.1rem; border-radius:10px; background:rgba(56,189,248,0.16); border:1px solid var(--tech-blue); font-weight:700;"></div>
+        </div>
+
+        <div class="section-footer-nav">
+          <button class="btn btn-outline" data-goto="sec-potential">← Modul 5: Potensi</button>
+          <button class="btn btn-blue" data-goto="sec-conclusion">Lanjut ke Kesimpulan →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- J. HALAMAN KESIMPULAN -->
+    <section id="sec-conclusion" class="section-view">
+      <div class="card" style="text-align:center; padding:2.25rem 1.5rem;">
+        <span class="tag-pill">Kesimpulan</span>
+        <h2 style="font-size:1.75rem; color:var(--gold-light); margin-bottom:0.85rem;">
+          Kesimpulan Pembelajaran
+        </h2>
+        <p style="max-width:740px; margin:0 auto 1.25rem; font-size:1rem; color:#e2e8f0;">
+          Teknologi <strong>Augmented Reality (AR)</strong> dan <strong>Virtual Reality (VR)</strong> memiliki potensi untuk mendukung <strong>pendidikan, dokumentasi, promosi wisata, dan pelestarian warisan budaya Istana Kerajaan Amarasi</strong>. Dengan menyajikan simulasi secara jelas, interaktif, dan berbasis informasi yang dapat dipertanggungjawabkan, teknologi ini dapat memperkaya proses belajar serta menjaga relevansi budaya lokal.
+        </p>
+
+        <div class="card-sub" style="max-width:540px; margin:0 auto 1.5rem;">
+          <div style="font-size:0.85rem; color:var(--muted);">Ringkasan Sesi Pembelajaran</div>
+          <div id="final-summary-text" style="font-weight:700; color:var(--tech-blue); margin-top:0.25rem;">
+            Sesi Laboratorium Virtual AR &amp; VR Istana Kerajaan Amarasi telah selesai ditinjau.
+          </div>
+        </div>
+
+        <button class="btn btn-gold" id="btn-restart-lab" style="font-size:1rem; padding:0.85rem 1.65rem;">
+          🔄 ULANGI PEMBELAJARAN
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* ==========================================================
+       1. NAVIGASI ANTAR MODUL
+       ========================================================== */
+    const navButtons = document.querySelectorAll('.nav-btn');
+    const sections = document.querySelectorAll('.section-view');
+
+    function showSection(targetId) {
+      sections.forEach(sec => sec.classList.remove('active'));
+      navButtons.forEach(btn => btn.classList.remove('active'));
+
+      const targetSec = document.getElementById(targetId);
+      if (targetSec) targetSec.classList.add('active');
+
+      const activeBtn = document.querySelector(`.nav-btn[data-target="${targetId}"]`);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      if (targetId === 'sec-lab') {
+        resizeLabRenderer();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    navButtons.forEach(btn => {
+      btn.addEventListener('click', () => showSection(btn.dataset.target));
+    });
+
+    document.querySelectorAll('[data-goto]').forEach(btn => {
+      btn.addEventListener('click', () => showSection(btn.dataset.goto));
+    });
+
+    /* ==========================================================
+       2. TIMER PEMBELAJARAN 5 MENIT (300 DETIK)
+       ========================================================== */
+    const TOTAL_SECONDS = 300;
+    let elapsedSeconds = 0;
+    let timerInterval = null;
+
+    const timerDisplay = document.getElementById('timer-display');
+    const phaseDisplay = document.getElementById('phase-display');
+    const timerProgress = document.getElementById('timer-progress');
+
+    function getPhaseLabel(elapsed) {
+      if (elapsed < 60) return 'Menit 0–1: Pengenalan AR dan VR';
+      if (elapsed < 120) return 'Menit 1–2: Perbandingan AR dan VR';
+      if (elapsed < 180) return 'Menit 2–3: Eksplorasi simulasi istana';
+      if (elapsed < 240) return 'Menit 3–4: Potensi penerapan';
+      if (elapsed < 300) return 'Menit 4–5: Evaluasi';
+      return 'Waktu 5 Menit Selesai (Materi Tetap Terbuka)';
+    }
+
+    function updateTimerUI() {
+      const remaining = Math.max(0, TOTAL_SECONDS - elapsedSeconds);
+      const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const secs = String(remaining % 60).padStart(2, '0');
+      timerDisplay.textContent = `${mins}:${secs}`;
+      phaseDisplay.textContent = getPhaseLabel(elapsedSeconds);
+      const pct = Math.min(100, (elapsedSeconds / TOTAL_SECONDS) * 100);
+      timerProgress.style.width = `${pct}%`;
+    }
+
+    function startTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      elapsedSeconds = 0;
+      updateTimerUI();
+      timerInterval = setInterval(() => {
+        elapsedSeconds++;
+        updateTimerUI();
+        if (elapsedSeconds >= TOTAL_SECONDS) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+      }, 1000);
+    }
+
+    document.getElementById('btn-start-lab').addEventListener('click', () => {
+      startTimer();
+      showSection('sec-ar');
+    });
+
+    document.getElementById('btn-restart-lab').addEventListener('click', () => {
+      if (timerInterval) clearInterval(timerInterval);
+      elapsedSeconds = 0;
+      timerDisplay.textContent = '05:00';
+      phaseDisplay.textContent = 'Menunggu Mulai';
+      timerProgress.style.width = '0%';
+      resetQuiz();
+      showSection('sec-intro');
+    });
+
+    /* ==========================================================
+       3. MODUL 1: SIMULASI SMARTPHONE AR
+       ========================================================== */
+    const btnToggleAR = document.getElementById('btn-toggle-ar');
+    const arStandby = document.getElementById('ar-standby');
+    const arActiveView = document.getElementById('ar-active-view');
+    const arInfoPanel = document.getElementById('ar-info-panel');
+    const arInfoTitle = document.getElementById('ar-info-title');
+    const arInfoDesc = document.getElementById('ar-info-desc');
+    let arActive = false;
+
+    const arHotspotData = {
+      atap: {
+        title: 'Titik 1 • Atap Bangunan (Simulasi Konseptual)',
+        desc: 'Visualisasi konseptual bentuk atap tinggi pada simulasi bangunan. Bukan klaim ukuran atau detail konstruksi asli yang belum terverifikasi.'
+      },
+      struktur: {
+        title: 'Titik 2 • Badan Bangunan Utama (Simulasi Konseptual)',
+        desc: 'Merepresentasikan bagian badan bangunan dalam simulasi AR untuk membantu mahasiswa memahami penggabungan objek 3D dengan ruang sekitar.'
+      },
+      halaman: {
+        title: 'Titik 3 • Area Sekitar (Simulasi Konseptual)',
+        desc: 'Ilustrasi area pelataran di sekitar objek simulasi AR yang berfungsi sebagai titik orientasi ruang virtual.'
+      }
+    };
+
+    btnToggleAR.addEventListener('click', () => {
+      arActive = !arActive;
+      if (arActive) {
+        arStandby.style.display = 'none';
+        arActiveView.style.display = 'block';
+        btnToggleAR.textContent = '⏹️ NONAKTIFKAN AR';
+        arInfoPanel.style.display = 'block';
+        arInfoTitle.textContent = 'Simulasi AR Aktif — Klik Titik 1, 2, atau 3';
+        arInfoDesc.textContent = 'Pilih salah satu titik informasi pada objek simulasi untuk membaca penjelasan.';
+      } else {
+        arStandby.style.display = 'block';
+        arActiveView.style.display = 'none';
+        btnToggleAR.textContent = '✨ AKTIFKAN AR';
+        arInfoPanel.style.display = 'none';
+      }
+    });
+
+    document.querySelectorAll('[data-ar-info]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.arInfo;
+        const info = arHotspotData[key];
+        if (info) {
+          arInfoPanel.style.display = 'block';
+          arInfoTitle.textContent = info.title;
+          arInfoDesc.textContent = info.desc;
+        }
+      });
+    });
+
+    /* ==========================================================
+       4. MODUL 2: SIMULASI DUNIA VIRTUAL VR
+       ========================================================== */
+    const btnEnterVR = document.getElementById('btn-enter-vr');
+    const vrLobby = document.getElementById('vr-lobby');
+    const vrPanoStrip = document.getElementById('vr-pano-strip');
+    const vrControls = document.getElementById('vr-controls');
+    const vrAngleLabel = document.getElementById('vr-angle-label');
+    const vrDirNames = ['Depan', 'Kanan', 'Belakang', 'Kiri'];
+
+    btnEnterVR.addEventListener('click', () => {
+      vrLobby.style.display = 'none';
+      vrPanoStrip.style.display = 'flex';
+      vrControls.style.display = 'flex';
+      setVRDirection(0);
+    });
+
+    function setVRDirection(index) {
+      vrPanoStrip.style.transform = `translateX(-${index * 25}%)`;
+      vrAngleLabel.textContent = vrDirNames[index];
+    }
+
+    document.querySelectorAll('[data-vr-dir]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setVRDirection(Number(btn.dataset.vrDir));
+      });
+    });
+
+    /* ==========================================================
+       5. MODUL 3: SLIDER PERBANDINGAN AR & VR
+       ========================================================== */
+    const realitySlider = document.getElementById('reality-slider');
+    const spectrumStatus = document.getElementById('spectrum-status');
+    const spectrumTitle = document.getElementById('spectrum-title');
+    const spectrumDesc = document.getElementById('spectrum-desc');
+
+    realitySlider.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      if (val < 50) {
+        spectrumStatus.textContent = `Mode Aktif: Augmented Reality (${val}%)`;
+        spectrumTitle.textContent = 'Ilustrasi AR: Dunia Nyata + Objek Virtual Istana';
+        spectrumDesc.textContent = 'Pengguna tetap melihat lingkungan fisik di sekitarnya, sementara objek 3D simulasi Istana Amarasi muncul sebagai lapisan tambahan.';
+      } else {
+        spectrumStatus.textContent = `Mode Aktif: Virtual Reality (${val}%)`;
+        spectrumTitle.textContent = 'Ilustrasi VR: Lingkungan Virtual Penuh';
+        spectrumDesc.textContent = 'Pandangan dunia nyata digantikan oleh lingkungan simulasi virtual melalui headset VR.';
+      }
+    });
+
+    /* ==========================================================
+       6. MODUL 4: LABORATORIUM 3D (THREE.JS + FALLBACK 2D)
+       ========================================================== */
+    const labTopics = {
+      sejarah: {
+        badge: 'Sumber Terverifikasi',
+        title: 'Sejarah Kerajaan Amarasi',
+        html: `
+          <p style="margin-bottom:0.6rem;"><strong>Kerajaan Amarasi</strong> merupakan kerajaan tradisional di wilayah Timor bagian barat (kini bagian dari Kabupaten Kupang, Nusa Tenggara Timur).</p>
+          <p style="margin-bottom:0.6rem;">Dalam catatan sejarah Timor, Amarasi dikenal sejak abad ke-17 terkait dinamika perdagangan kayu cendana serta kontak dan perjanjian dengan pihak Portugis maupun VOC/Belanda.</p>
+          <p style="font-size:0.82rem; color:var(--muted);"><em>Catatan: Objek pada kanvas adalah simulasi konseptual untuk pembelajaran.</em></p>
+        `
+      },
+      tokoh: {
+        badge: 'Sejarah Pemerintahan',
+        title: 'Kerajaan & Tokoh Sejarah',
+        html: `
+          <p style="margin-bottom:0.6rem;">Dalam struktur pemerintahan tradisional di Amarasi, pemimpin tertinggi bergelar <strong>Raja (Usif)</strong> yang bekerja bersama pemimpin wilayah/adat setempat.</p>
+          <p style="margin-bottom:0.6rem;">Sejarah pemerintahan Amarasi tercatat dalam arsip administrasi swapraja Timor dan sejarah lokal Kabupaten Kupang, termasuk peran kepemimpinan tradisional dalam menjaga adat serta kehidupan masyarakat.</p>
+          <p style="font-size:0.82rem; color:var(--muted);"><em>Informasi rinci mengenai silsilah atau tokoh tertentu merujuk pada sumber sejarah yang dapat diverifikasi.</em></p>
+        `
+      },
+      budaya: {
+        badge: 'Adat & Budaya',
+        title: 'Adat dan Budaya Amarasi',
+        html: `
+          <ul class="clean-list">
+            <li><strong>Bahasa &amp; Tutur:</strong> Masyarakat Amarasi merupakan bagian dari rumpun Atoni Pah Meto (Dawan) dengan dialek lokal dan tradisi tutur adat.</li>
+            <li><strong>Tenun Ikat:</strong> Dikenal dengan ragam tenun ikat khas Amarasi yang memiliki nilai budaya dan identitas masyarakat.</li>
+            <li><strong>Tata Krama Adat:</strong> Nilai kekerabatan, penghormatan kepada tetua, dan musyawarah menjadi bagian penting kehidupan adat.</li>
+          </ul>
+        `
+      },
+      konsep: {
+        badge: 'Ilustrasi / Konsep',
+        title: 'Batas Konsep Visual & Verifikasi',
+        html: `
+          <p style="margin-bottom:0.6rem;">Model 3D pada laboratorium ini merupakan <strong>ilustrasi konseptual</strong> yang menggabungkan elemen bentuk dasar bangunan dan lingkungan sekitar secara simbolis.</p>
+          <p style="margin-bottom:0.6rem;">Aplikasi ini <strong>tidak mengarang</strong> detail arsitektur, tata ruang interior, maupun fakta sejarah yang belum terverifikasi.</p>
+        `
+      }
+    };
+
+    document.querySelectorAll('.lab-topic-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.lab-topic-btn').forEach(b => {
+          b.classList.remove('btn-gold');
+          b.classList.add('btn-outline');
+        });
+        btn.classList.remove('btn-outline');
+        btn.classList.add('btn-gold');
+
+        const data = labTopics[btn.dataset.topic];
+        if (data) {
+          document.getElementById('lab-topic-badge').textContent = data.badge;
+          document.getElementById('lab-topic-title').textContent = data.title;
+          document.getElementById('lab-topic-content').innerHTML = data.html;
+        }
+      });
+    });
+
+    let palaceGroup = null;
+    let camera3D = null;
+    let renderer3D = null;
+    let scene3D = null;
+    let autoSpin = true;
+    let fallbackAngle = 0;
+    let fallbackZoom = 1;
+    let usingThree = false;
+
+    function init3DLab() {
+      const container = document.getElementById('three-container');
+      const fallbackCanvas = document.getElementById('fallback-2d-canvas');
+
+      if (typeof THREE !== 'undefined') {
+        try {
+          usingThree = true;
+          scene3D = new THREE.Scene();
+          scene3D.background = new THREE.Color(0x061712);
+
+          const width = container.clientWidth || 500;
+          const height = container.clientHeight || 375;
+          camera3D = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+          camera3D.position.set(0, 5.5, 11.5);
+          camera3D.lookAt(0, 1.5, 0);
+
+          renderer3D = new THREE.WebGLRenderer({ antialias: true });
+          renderer3D.setSize(width, height);
+          container.appendChild(renderer3D.domElement);
+
+          const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+          scene3D.add(ambientLight);
+          const dirLight = new THREE.DirectionalLight(0xf5da7d, 0.9);
+          dirLight.position.set(6, 12, 8);
+          scene3D.add(dirLight);
+
+          palaceGroup = new THREE.Group();
+
+          const groundGeo = new THREE.CylinderGeometry(4.6, 4.8, 0.35, 32);
+          const groundMat = new THREE.MeshStandardMaterial({ color: 0x11362b });
+          const ground = new THREE.Mesh(groundGeo, groundMat);
+          palaceGroup.add(ground);
+
+          const baseGeo = new THREE.BoxGeometry(5.2, 0.45, 3.6);
+          const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.35, roughness: 0.5 });
+          const baseMesh = new THREE.Mesh(baseGeo, goldMat);
+          baseMesh.position.y = 0.4;
+          palaceGroup.add(baseMesh);
+
+          const bodyGeo = new THREE.BoxGeometry(4.4, 1.8, 2.8);
+          const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e4d3f });
+          const bodyMesh = new THREE.Mesh(bodyGeo, wallMat);
+          bodyMesh.position.y = 1.5;
+          palaceGroup.add(bodyMesh);
+
+          const roofGeo = new THREE.ConeGeometry(3.4, 2.3, 4);
+          const roofMat = new THREE.MeshStandardMaterial({ color: 0x3b2c1a });
+          const roofMesh = new THREE.Mesh(roofGeo, roofMat);
+          roofMesh.position.y = 3.55;
+          roofMesh.rotation.y = Math.PI / 4;
+          palaceGroup.add(roofMesh);
+
+          const spireGeo = new THREE.SphereGeometry(0.18, 16, 16);
+          const spireMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9 });
+          const spire = new THREE.Mesh(spireGeo, spireMat);
+          spire.position.y = 4.8;
+          palaceGroup.add(spire);
+
+          scene3D.add(palaceGroup);
+
+          function animate3D() {
+            requestAnimationFrame(animate3D);
+            if (autoSpin && palaceGroup) {
+              palaceGroup.rotation.y += 0.007;
+            }
+            renderer3D.render(scene3D, camera3D);
+          }
+          animate3D();
+          return;
+        } catch (err) {
+          usingThree = false;
+        }
+      }
+
+      container.style.display = 'none';
+      fallbackCanvas.style.display = 'block';
+      const ctx = fallbackCanvas.getContext('2d');
+
+      function drawFallback() {
+        fallbackCanvas.width = fallbackCanvas.clientWidth || 500;
+        fallbackCanvas.height = fallbackCanvas.clientHeight || 375;
+        const w = fallbackCanvas.width;
+        const h = fallbackCanvas.height;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.save();
+        ctx.translate(w / 2, h / 2 + 25);
+        ctx.scale(fallbackZoom, fallbackZoom);
+
+        if (autoSpin) fallbackAngle += 0.015;
+        const skew = Math.sin(fallbackAngle) * 28;
+
+        ctx.fillStyle = '#11362b';
+        ctx.beginPath();
+        ctx.ellipse(0, 65, 140, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#1e4d3f';
+        ctx.strokeStyle = '#d4af37';
+        ctx.lineWidth = 2;
+        ctx.fillRect(-85 + skew * 0.3, -15, 170, 75);
+        ctx.strokeRect(-85 + skew * 0.3, -15, 170, 75);
+
+        ctx.fillStyle = '#3b2c1a';
+        ctx.beginPath();
+        ctx.moveTo(-105 + skew * 0.3, -15);
+        ctx.lineTo(skew * 0.6, -105);
+        ctx.lineTo(105 + skew * 0.3, -15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+        requestAnimationFrame(drawFallback);
+      }
+      drawFallback();
+    }
+
+    function resizeLabRenderer() {
+      if (usingThree && renderer3D && camera3D) {
+        const container = document.getElementById('three-container');
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w > 0 && h > 0) {
+          camera3D.aspect = w / h;
+          camera3D.updateProjectionMatrix();
+          renderer3D.setSize(w, h);
+        }
+      }
+    }
+
+    window.addEventListener('resize', resizeLabRenderer);
+
+    document.getElementById('btn-rot-left').addEventListener('click', () => {
+      if (usingThree && palaceGroup) palaceGroup.rotation.y -= 0.35;
+      else fallbackAngle -= 0.35;
+    });
+
+    document.getElementById('btn-rot-right').addEventListener('click', () => {
+      if (usingThree && palaceGroup) palaceGroup.rotation.y += 0.35;
+      else fallbackAngle += 0.35;
+    });
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      if (usingThree && camera3D) camera3D.position.z = Math.max(6, camera3D.position.z - 1.2);
+      else fallbackZoom = Math.min(1.6, fallbackZoom + 0.12);
+    });
+
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      if (usingThree && camera3D) camera3D.position.z = Math.min(18, camera3D.position.z + 1.2);
+      else fallbackZoom = Math.max(0.65, fallbackZoom - 0.12);
+    });
+
+    const btnAutoSpin = document.getElementById('btn-auto-spin');
+    btnAutoSpin.addEventListener('click', () => {
+      autoSpin = !autoSpin;
+      btnAutoSpin.textContent = `🔄 Auto-Rotasi: ${autoSpin ? 'ON' : 'OFF'}`;
+    });
+
+    init3DLab();
+
+    /* ==========================================================
+       7. EVALUASI INTERAKTIF (5 SOAL PILIHAN GANDA)
+       ========================================================== */
+    const quizQuestions = [
+      {
+        q: '1. Apa yang dimaksud dengan Augmented Reality?',
+        options: [
+          'Teknologi yang menambahkan objek atau informasi digital ke atas lingkungan dunia nyata secara real-time.',
+          'Teknologi yang menggantikan seluruh pandangan dunia nyata dengan lingkungan buatan tertutup.',
+          'Perangkat keras kamera pengawas tanpa elemen grafis komputer.',
+          'Media penyimpanan teks digital untuk arsip dokumen.'
+        ],
+        answer: 0,
+        explanation: 'Augmented Reality (AR) menggabungkan elemen digital dengan dunia nyata secara real-time dan interaktif.'
+      },
+      {
+        q: '2. Apa yang dimaksud dengan Virtual Reality?',
+        options: [
+          'Penambahan teks pada foto menggunakan aplikasi penyunting gambar statis.',
+          'Teknologi yang menciptakan lingkungan simulasi digital yang menggantikan lingkungan dunia nyata.',
+          'Pemindaian kode batang pada buku pelajaran.',
+          'Pengiriman video jarak jauh tanpa sensor gerakan.'
+        ],
+        answer: 1,
+        explanation: 'Virtual Reality (VR) menghadirkan lingkungan simulasi buatan komputer yang menggantikan pandangan sekitar pengguna.'
+      },
+      {
+        q: '3. Apa perbedaan utama AR dan VR?',
+        options: [
+          'AR hanya berjalan di komputer meja, sedangkan VR hanya di ponsel.',
+          'AR tetap menampilkan lingkungan nyata dan menambahkan lapisan virtual, sedangkan VR menggantikan lingkungan nyata dengan dunia virtual.',
+          'AR tidak menggunakan layar, sedangkan VR tidak menggunakan perangkat lunak.',
+          'AR dan VR memiliki lingkungan dan cara kerja yang identik.'
+        ],
+        answer: 1,
+        explanation: 'Perbedaan utamanya terletak pada lingkungan dan tingkat imersi: AR memadukan dunia nyata dengan elemen virtual, sementara VR menciptakan lingkungan virtual penuh.'
+      },
+      {
+        q: '4. Bagaimana AR dapat digunakan untuk mengenalkan Istana Kerajaan Amarasi?',
+        options: [
+          'Menghapus catatan sejarah agar tidak perlu dipelajari.',
+          'Menampilkan model simulasi dan titik informasi edukatif pada materi atau media pembelajaran yang dipindai.',
+          'Mengganti seluruh materi budaya dengan permainan tanpa kaitan sejarah.',
+          'Membatasi akses informasi sejarah bagi mahasiswa.'
+        ],
+        answer: 1,
+        explanation: 'AR dapat menampilkan visualisasi simulasi dan titik informasi interaktif untuk membantu mahasiswa memahami konteks pembelajaran secara menarik.'
+      },
+      {
+        q: '5. Apa manfaat VR dalam pembelajaran sejarah dan pelestarian budaya?',
+        options: [
+          'Memberikan pengalaman eksplorasi lingkungan virtual serta mendukung dokumentasi dan pelestarian warisan budaya secara digital.',
+          'Menghapus kebutuhan akan sumber sejarah yang terverifikasi.',
+          'Membuat seluruh detail simulasi tidak perlu diberi label konsep.',
+          'Menggantikan seluruh penelitian sejarah dan budaya.'
+        ],
+        answer: 0,
+        explanation: 'VR bermanfaat untuk eksplorasi simulasi yang imersif serta mendukung dokumentasi digital dan pelestarian warisan budaya.'
+      }
+    ];
+
+    const userAnswers = new Array(quizQuestions.length).fill(null);
+    const quizContainer = document.getElementById('quiz-container');
+
+    function renderQuiz() {
+      quizContainer.innerHTML = '';
+      quizQuestions.forEach((item, qIdx) => {
+        const card = document.createElement('div');
+        card.className = 'card-sub';
+        card.innerHTML = `<strong style="color:var(--gold-light);">${item.q}</strong>`;
+
+        item.options.forEach((opt, oIdx) => {
+          const btn = document.createElement('button');
+          btn.className = 'quiz-option';
+          btn.textContent = `${String.fromCharCode(65 + oIdx)}. ${opt}`;
+          btn.dataset.q = qIdx;
+          btn.dataset.o = oIdx;
+
+          btn.addEventListener('click', () => {
+            userAnswers[qIdx] = oIdx;
+            card.querySelectorAll('.quiz-option').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+          });
+          card.appendChild(btn);
+        });
+
+        const feedback = document.createElement('div');
+        feedback.id = `quiz-fb-${qIdx}`;
+        feedback.style.cssText = 'display:none; margin-top:0.6rem; font-size:0.85rem; padding:0.6rem; border-radius:8px; background:rgba(7,25,20,0.85);';
+        card.appendChild(feedback);
+
+        quizContainer.appendChild(card);
+      });
+    }
+
+    function resetQuiz() {
+      userAnswers.fill(null);
+      document.getElementById('quiz-score-banner').style.display = 'none';
+      renderQuiz();
+    }
+
+    document.getElementById('btn-submit-quiz').addEventListener('click', () => {
+      let score = 0;
+      quizQuestions.forEach((item, qIdx) => {
+        const chosen = userAnswers[qIdx];
+        const fb = document.getElementById(`quiz-fb-${qIdx}`);
+        const optBtns = quizContainer.children[qIdx].querySelectorAll('.quiz-option');
+
+        optBtns.forEach((btn, oIdx) => {
+          btn.classList.remove('correct', 'wrong');
+          if (oIdx === item.answer) btn.classList.add('correct');
+          else if (chosen === oIdx) btn.classList.add('wrong');
+        });
+
+        fb.style.display = 'block';
+        if (chosen === item.answer) {
+          score++;
+          fb.style.color = '#86efac';
+          fb.innerHTML = `✅ <strong>Benar!</strong> ${item.explanation}`;
+        } else {
+          fb.style.color = '#fca5a5';
+          fb.innerHTML = `❌ <strong>Belum tepat.</strong> Jawaban benar: <strong>${String.fromCharCode(65 + item.answer)}</strong>. ${item.explanation}`;
+        }
+      });
+
+      const finalScore = score * 20;
+      const banner = document.getElementById('quiz-score-banner');
+      banner.style.display = 'inline-block';
+      banner.textContent = `Skor Anda: ${finalScore} / 100 (${score} dari ${quizQuestions.length} soal benar)`;
+      document.getElementById('final-summary-text').textContent =
+        `Skor Evaluasi: ${finalScore}/100 • Waktu Berjalan: ${Math.floor(elapsedSeconds / 60)} menit ${elapsedSeconds % 60} detik.`;
+    });
+
+    renderQuiz();
+  </script>
+</body>
+</html>
